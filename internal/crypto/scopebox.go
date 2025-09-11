@@ -2,6 +2,7 @@ package crypto
 
 import (
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"errors"
 )
@@ -9,6 +10,18 @@ import (
 var ErrInvalidSignature = errors.New("invalid wrapper signature")
 var ErrPayloadTooShort = errors.New("payload too short")
 var ErrInvalidKeyLength = errors.New("invalid key length")
+
+var ScopeKeyLength = 32 // 256 bits
+
+// NewScopeKey generates a new random scope key.
+func NewScopeKey() ([]byte, error) {
+	scopeKey := make([]byte, ScopeKeyLength)
+	_, err := rand.Read(scopeKey)
+	if err != nil {
+		return nil, err
+	}
+	return scopeKey, nil
+}
 
 // EncryptSecret encrypts a secret using the given scope key and owner private key.
 func EncryptSecret(secret, scopeKey []byte, ownerEdPriv ed25519.PrivateKey, secretID, scopeID string) ([]byte, error) {
