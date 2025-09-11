@@ -17,6 +17,25 @@ var ScopeKeyPathDir = ".git/scopes"
 
 var ErrScopeNameEmpty = errors.New("scope name cannot be empty")
 
+func EncryptWithScope(repo *git.Repository, scopeRefName plumbing.ReferenceName, fileContents []byte, relPath string) ([]byte, error) {
+	keyPair, err := crypto.LoadKeyPair()
+	if err != nil {
+		return nil, fmt.Errorf("error loading key pair: %w", err)
+	}
+
+	scopeKey, err := OpenScopeKey(repo, scopeRefName.Short())
+	if err != nil {
+		return nil, fmt.Errorf("error decoding scope key: %w", err)
+	}
+
+	encFileContents, err := crypto.EncryptSecret(fileContents, scopeKey, keyPair.PrivateKey, relPath, scopeRefName.Short())
+	if err != nil {
+		return nil, fmt.Errorf("error encrypting file contents: %w", err)
+	}
+
+	return encFileContents, nil
+}
+
 // CreateScope creates a new scope branch and generates a new scope key for it.
 func CreateScope(repo *git.Repository, scopeID string) (*plumbing.Reference, error) {
 	if scopeID == "" {
@@ -59,6 +78,29 @@ func CreateScope(repo *git.Repository, scopeID string) (*plumbing.Reference, err
 // based on its short name and the remote name.
 func NewScopeReferenceName(name string) plumbing.ReferenceName {
 	return plumbing.ReferenceName(refScopePrefix + name)
+}
+
+func OpenScopeKey(repo *git.Repository, scopeID string) ([]byte, error) {
+	projectDir, err := GetRootDir(repo)
+	if err != nil {
+		return nil, fmt.Errorf("error getting project dir: %w", err)
+	}
+
+	scopeKeyPath, err := ValidScopeKeyPath(projectDir, scopeID, true)
+	if err != nil {
+		return nil, fmt.Errorf("error validating scope path: %w", err)
+	}
+
+	scopeKeyB64, err := os.ReadFile(scopeKeyPath)
+	if err != nil {
+		return nil, fmt.Errorf("error reading scope key file: %w", err)
+	}
+
+	scopeKey, err := base64.StdEncoding.DecodeString(string(scopeKeyB64))
+	if err != nil {
+		return nil, fmt.Errorf("error decoding scope key: %w", err)
+	}
+	return scopeKey, nil
 }
 
 // ValidScopeKeyPath checks if the scope key file path is valid.
