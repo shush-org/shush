@@ -5,13 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
-	"runtime"
 	"time"
 
-	"github.com/patchware-org/shush/internal/config"
+	"github.com/patchware-org/shush/internal/storage"
 )
+
+var tokenCacheKey = "token_cache"
 
 // Token represents a standardized token structure
 type Token struct {
@@ -23,30 +22,9 @@ type Token struct {
 	IssuedAt     time.Time `json:"issued_at"`
 }
 
-// getTokenCacheFile returns the path to the token cache file
-func getTokenCacheFile() (string, error) {
-	configDir, err := config.GetConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(configDir, config.TokenCacheFile), nil
-}
-
 // SaveToken saves the token to the file system
 func SaveToken(tokenResp *TokenResponse) error {
-	cacheFile, err := getTokenCacheFile()
-	if err != nil {
-		return err
-	}
-
-	configDir, err := config.GetConfigDir()
-	if err != nil {
-		return err
-	}
-
-	if err := os.MkdirAll(configDir, 0700); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
-	}
+	st, err := storage.NewStorage()
 
 	now := time.Now()
 	token := &Token{
@@ -57,57 +35,42 @@ func SaveToken(tokenResp *TokenResponse) error {
 		ExpiresAt:    now.Add(time.Duration(tokenResp.ExpiresIn) * time.Second),
 		IssuedAt:     now,
 	}
-
-	file, err := os.Create(cacheFile)
+	data, err := json.MarshalIndent(token, "", "  ")
 	if err != nil {
-		return fmt.Errorf("failed to create token cache file: %w", err)
-	}
-	defer file.Close()
-
-	// Set restrictive permissions on the token file (best-effort on Windows)
-	if err := file.Chmod(0600); err != nil && runtime.GOOS != "windows" {
-		return fmt.Errorf("failed to set file permissions: %w", err)
-	}
-
-	encoder := json.NewEncoder(file)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(token); err != nil {
 		return fmt.Errorf("failed to encode token: %w", err)
 	}
 
-	return nil
+	return st.Save(tokenCacheKey, data)
 }
 
 // LoadToken loads the cached token from the file system
 func LoadToken() (*Token, error) {
-	cacheFile, err := getTokenCacheFile()
+	st, err := storage.NewStorage()
 	if err != nil {
 		return nil, err
 	}
 
-	file, err := os.Open(cacheFile)
+	data, err := st.Load(tokenCacheKey)
 	if err != nil {
-		return nil, fmt.Errorf("failed to open token cache file: %w", err)
+		return nil, fmt.Errorf("failed to load token cache: %w", err)
 	}
-	defer file.Close()
 
 	var token Token
-	if err := json.NewDecoder(file).Decode(&token); err != nil {
+	if err := json.Unmarshal(data, &token); err != nil {
 		return nil, fmt.Errorf("failed to decode token: %w", err)
 	}
 
 	return &token, nil
 }
-
-// RemoveToken deletes the cached token file
+// RemoveToken deletes the cached token using the storage abstraction
 func RemoveToken() error {
-	cacheFile, err := getTokenCacheFile()
+	st, err := storage.NewStorage()
 	if err != nil {
 		return err
 	}
 
-	if err := os.Remove(cacheFile); err != nil {
-		return fmt.Errorf("failed to remove token cache file: %w", err)
+	if err := st.Delete(tokenCacheKey); err != nil {
+		return fmt.Errorf("failed to remove token cache: %w", err)
 	}
 	return nil
 }
