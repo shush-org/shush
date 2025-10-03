@@ -58,15 +58,3 @@ func CreateShushHead(repo *git.Repository, currentRef *plumbing.Reference) error
 func OpenShushHead(repo *git.Repository) (*plumbing.Reference, error) {
 	return repo.Reference(SHUSH_HEAD, true)
 }
-
-// GetRootDir returns the root directory of the given repository
-func GetRootDir(repo *git.Repository) (string, error) {
-	// Ensure scope key directory exists
-	wt, err := repo.Worktree()
-	if err != nil {
-		return "", fmt.Errorf("get worktree: %w", err)
-	}
-
-	projectDir := wt.Filesystem.Root()
-	return projectDir, nil
-}

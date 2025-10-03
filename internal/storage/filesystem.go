@@ -45,11 +45,19 @@ func (fs *FileSystemStorage) Delete(key string) error {
 }
 
 func NewFileSystemStorage() (*FileSystemStorage, error) {
-	baseDir, err := config.GetConfigDir()
+	cfg, err := config.LoadGlobalConfig()
 	if err != nil {
-		return nil, fmt.Errorf("error getting config dir: %w", err)
+		return nil, fmt.Errorf("error loading global config: %w", err)
 	}
 
+	baseDir := cfg.Storage.FileSystem.Path
+	if baseDir == "" {
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("get user home dir: %w", err)
+		}
+		baseDir = filepath.Join(homeDir, ".shush", "storage")
+	}
 	if err := os.MkdirAll(baseDir, 0700); err != nil {
 		return nil, fmt.Errorf("failed to create config directory: %w", err)
 	}

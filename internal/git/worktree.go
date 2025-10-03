@@ -2,6 +2,7 @@ package git
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,12 +13,19 @@ import (
 	"github.com/go-git/go-git/v5/plumbing/filemode"
 	"github.com/go-git/go-git/v5/plumbing/format/index"
 	"github.com/go-git/go-git/v5/plumbing/object"
+
+	"github.com/patchware-org/shush/internal/config"
 )
 
 // Add stages files into the real repo index as if `git add` was run
 // on the tree of the given branch. It does NOT move HEAD or create a commit.
 func Add(paths ...string) error {
-	repo, err := git.PlainOpen(".")
+	rootDir, err := config.GetRootDir(nil)
+	if err != nil {
+		return fmt.Errorf("get root dir: %w", err)
+	}
+
+	repo, err := git.PlainOpen(rootDir)
 	if err != nil {
 		return fmt.Errorf("open repo: %w", err)
 	}
@@ -102,6 +110,9 @@ func Add(paths ...string) error {
 // for the file to point to the new blob hash.
 func AddFileEncryptedToIndex(repo *git.Repository, scopeRefName plumbing.ReferenceName, idx *index.Index, file string) error {
 	contents, err := os.ReadFile(file)
+	if err != nil {
+		return fmt.Errorf("read file %s: %w", file, err)
+	}
 
 	encryptedContents, err := EncryptWithScope(repo, scopeRefName, contents, file)
 	if err != nil {
@@ -122,8 +133,10 @@ func AddFileEncryptedToIndex(repo *git.Repository, scopeRefName plumbing.Referen
 	}
 
 	ent, err := idx.Entry(file)
-	if ent == nil {
+	if ent == nil || errors.Is(err, index.ErrEntryNotFound) {
 		ent = idx.Add(file)
+	} else if err != nil {
+		return fmt.Errorf("get index entry for %s: %w", file, err)
 	}
 	ent.Hash = h
 	ent.Mode = filemode.Regular
