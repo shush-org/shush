@@ -8,6 +8,7 @@ import (
 	"os"
 
 	"github.com/joho/godotenv"
+	"github.com/patchware-org/shush/internal/version"
 	"github.com/spf13/cobra"
 )
 
@@ -32,6 +33,13 @@ them only for the users and environments you authorize.
 
 Start with 'shush init' to begin managing secrets in your current project.`,
 	Run: func(cmd *cobra.Command, args []string) {
+		if show, _ := cmd.Flags().GetBool("version"); show {
+			fmt.Println("shush version ", version.Version)
+			return
+		}
+		if len(args) == 0 {
+            cmd.Help()
+        }
 		fmt.Println("Welcome to shush! Use 'shush --help' to see available commands.")
 	},
 }
@@ -65,4 +73,5 @@ func init() {
 	}
 
 	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
+	rootCmd.Flags().BoolP("version", "v", false, "Show version information")
 }

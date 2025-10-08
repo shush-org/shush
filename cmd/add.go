@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+
+	"github.com/patchware-org/shush/internal/git"
 )
 
 // addCmd represents the add command
@@ -18,20 +20,18 @@ var addCmd = &cobra.Command{
 You can add secrets like API keys, DB URLs, and tokens. Secrets are encrypted
 locally and can be synced securely with your team using 'push'.`,
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Println("add called")
+		if len(args) == 0 {
+			fmt.Printf("error: no files specified\n")
+			return
+		}
+
+		err := git.Add(args...)
+		if err != nil {
+			fmt.Printf("error adding file arguments: %v\n", err)
+		}
 	},
 }
 
 func init() {
 	rootCmd.AddCommand(addCmd)
-
-	// Here you will define your flags and configuration settings.
-
-	// Cobra supports Persistent Flags which will work for this command
-	// and all subcommands, e.g.:
-	// addCmd.PersistentFlags().String("foo", "", "A help for foo")
-
-	// Cobra supports local flags which will only run when this command
-	// is called directly, e.g.:
-	// addCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 }
